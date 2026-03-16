@@ -14,11 +14,15 @@ class NotEnoughParticipantsError(Exception):
 
 
 class NoValidAssignmentError(Exception):
-    """Raised when previous year giver-recipient pairs make valid assignment impossible."""
+    """Raised when constraints make a valid assignment impossible."""
 
 
 class NoDerangementFound(Exception):
     """Raised when no derangements could be found for a given list of strings"""
+
+
+class UnknownParticipantInFamilyError(Exception):
+    """Raised when an immediate family unit names someone not in the participant list."""
 
 
 def get_secret_santa_assignment_map(participants: list[str]) -> dict[str, str]:
@@ -28,7 +32,6 @@ def get_secret_santa_assignment_map(participants: list[str]) -> dict[str, str]:
 
     Raises DuplicateParticipantError if any names repeat.
     Raises NotEnoughParticipantsError if fewer than 3 participants are provided.
-    Raises
     """
 
     # Reporting duplicates is a little more code to maintain, but
@@ -58,7 +61,28 @@ def get_secret_santa_assignment_map(participants: list[str]) -> dict[str, str]:
         if all(giver != recipient for giver, recipient in assignment.items()):
             return assignment
 
-    raise NoDerangementFound("No valid assignment exists")
+    raise NoDerangementFound("No valid derangement found")
+
+
+def get_same_immediate_family_pairs(
+    immediate_families: list[set[str]] | None = None,
+) -> set[tuple[str, str]]:
+    """
+    immediate_families is a list of family units; each unit is the set of people
+    (spouses, parents, children) who should not be paired with one another.
+
+    Nothing prohibits one person from being part of two immediate families. It's a judgement-free zone.
+    """
+    if not immediate_families:
+        return set()
+
+    return {
+        (giver, recipient)
+        for family in immediate_families
+        for giver in family
+        for recipient in family
+        if giver != recipient
+    }
 
 
 # This is an extremely minimalist approach to data storage -- we initialize this list at module
@@ -71,17 +95,11 @@ def get_secret_santa_assignment_map(participants: list[str]) -> dict[str, str]:
 previous_secret_santa_assignment_maps = []
 
 
-# Similarly, this function signature is very easily generalizable, taking the number of
-# relevant past years to dig into as a parameter. YAGNI again, until proven otherwise.
-def get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
-    participants: list[str],
-) -> dict[str, str]:
-    """
-    Assign Secret Santas with no repeated giver-recipient pairs from the past two years.
-
-    Raises NoValidAssignmentError if history constraints make assignment impossible.
-    """
-    secret_santa_pairs_from_previous_years = {
+def get_pairs_from_previous_years(
+    number_of_years_to_go_back: int,
+) -> set[tuple[str, str]]:
+    """Compose a set of (giver, recipient) pairs from previous-year Secret Santa maps into a set"""
+    return {
         # String tuples are immutable and hashable into a set, for which
         # lookup is very fast (O(1))
         (giver, recipient)
@@ -90,10 +108,43 @@ def get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
         for giver, recipient in past_map.items()
     }
 
+
+# Similarly, this function signature is very easily generalizable, taking the number of
+# relevant past years to dig into as a parameter. YAGNI again, until proven otherwise.
+def get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
+    participants: list[str],
+    immediate_families: list[set[str]] | None = None,
+) -> dict[str, str]:
+    """Assign Secret Santas avoiding immediate-family pairings and repeats from the past two years.
+
+    Raises NoValidAssignmentError if constraints make assignment impossible.
+    """
+    if immediate_families:
+        participant_set = set(participants)
+        unknown = {
+            member
+            for unit in immediate_families
+            for member in unit
+            if member not in participant_set
+        }
+        if unknown:
+            raise UnknownParticipantInFamilyError(
+                f"Immediate family members not in participant list: {sorted(unknown)}"
+            )
+
+    same_immediate_family_pairs = get_same_immediate_family_pairs(immediate_families)
+    secret_santa_pairs_from_previous_years = get_pairs_from_previous_years(
+        number_of_years_to_go_back=2,
+    )
+    giver_recipient_pairs_that_are_not_allowed = (
+        same_immediate_family_pairs | secret_santa_pairs_from_previous_years
+    )
+
     for _ in range(_MAX_ATTEMPTS):
         assignment_map = get_secret_santa_assignment_map(participants)
+
         if any(
-            (giver, recipient) in secret_santa_pairs_from_previous_years
+            (giver, recipient) in giver_recipient_pairs_that_are_not_allowed
             for giver, recipient in assignment_map.items()
         ):
             continue

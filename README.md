@@ -93,6 +93,10 @@ This evaluates to 5.7 * 10^24 (yikes). Finding that last valid derangement with 
 
 Interestingly, you can generate a valid Secret Santa map for year 2 by reversing the year 1 map: `{recipient: giver for giver, recipient in year_1_map.items()}`. So you could shortcut the "no overlaps" function by checking if last year and the year before are mirror images, and returning `mirror_image_of(last_year_map)` if not. After a few iterations of this, people would pick up on it, and you'd lose the Secret-ness, so not practical, but neat.
 
+### More convenient entry-point parameterization
+
+Submitting one person's name twice is a bit tedious. It might be more convenient to say `get_secret_santa_pairs([{"alan", "betty"}, "charlie", ...])`, passing a list of family sets or individuals, so the caller can group people into families as they go. Or splitting into two parameters, `families` and `individuals`, to avoid type detection in the function itself (generally a source of brittleness).
+
 ## Setup
 
 ```bash
