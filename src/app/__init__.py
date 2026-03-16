@@ -17,22 +17,22 @@ class NoValidAssignmentError(Exception):
     """Raised when previous year giver-recipient pairs make valid assignment impossible."""
 
 
-def get_secret_santa_assignment_map(
-    participants: list[str],
-    previous_year_assignment_maps: list[dict[str, str]] | None = None,
-) -> dict[str, str]:
+class NoDerangementFound(Exception):
+    """Raised when no derangements could be found for a given list of strings"""
+
+
+def get_secret_santa_assignment_map(participants: list[str]) -> dict[str, str]:
     """Assign each participant a recipient to buy a gift for.
 
-    Returns {giver: recipient} where nobody is their own Secret Santa
-    and no giver-recipient pair repeats within the provided recent years.
+    Returns {giver: recipient, giver2: recipient2, ...} where nobody is their own Secret Santa.
 
     Raises DuplicateParticipantError if any names repeat.
     Raises NotEnoughParticipantsError if fewer than 3 participants are provided.
-    Raises NoValidAssignmentError if history constraints make assignment impossible.
+    Raises
     """
 
     # Reporting duplicates is a little more code to maintain, but
-    # it makes correcting the bad input much easier for the end user
+    # it makes correcting the bad input _much_ easier for the end user
     duplicates = [p for p, count in Counter(participants).items() if count > 1]
     if duplicates:
         raise DuplicateParticipantError(f"Duplicate participants: {sorted(duplicates)}")
@@ -42,41 +42,64 @@ def get_secret_santa_assignment_map(
             f"Secret Santa requires at least {MINIMUM_PARTICIPANTS} participants"
         )
 
-    forbidden = {
-        (giver, recipient)
-        for past_map in (previous_year_assignment_maps or [])
-        for giver, recipient in past_map.items()
-    }
-
-    # random.shuffle mutates in-place; we must keep the original list intact for pairing
-    # givers with recipients
+    # random.shuffle mutates in-place; we must keep the original list intact so we can
+    # zip it together with a valid permutation once we find one.
     recipients = participants.copy()
+
     # The probability that a random shuffle is a valid derangement converges to 1/e (~36.8%)
-    # regardless of n, so expected attempts is ~e (~2.7) for any list size. _MAX_ATTEMPTS is
-    # therefore not a search budget that needs scaling — it's an impossibility detector.
+    # regardless of n, so expected attempts is ~e (~2.7) for any list size.
+    # See https://en.wikipedia.org/wiki/Derangement for details.
+    # _MAX_ATTEMPTS is not a search budget that needs scaling; if we hit this many
+    # attempts, something is wrong with the inputs. Better to raise an explicit, specific
+    # exception than sit in a for-loop forever.
     for _ in range(_MAX_ATTEMPTS):
         random.shuffle(recipients)
         assignment = dict(zip(participants, recipients))
-        if all(
-            giver != recipient and (giver, recipient) not in forbidden
-            for giver, recipient in assignment.items()
-        ):
+        if all(giver != recipient for giver, recipient in assignment.items()):
             return assignment
 
-    raise NoValidAssignmentError(
-        "No valid assignment exists given the history constraints"
-    )
+    raise NoDerangementFound("No valid assignment exists")
 
 
+# This is an extremely minimalist approach to data storage -- we initialize this list at module
+# import time, and modify it as secret santa assignment maps are generated.
+# There is a less stateful alternative, requiring the caller to pass previous years that should
+# not be duplicated as a parameter. It's more generalizable as well, but makes the caller (uncle whoever)
+# responsible for retaining, or retrieving from e.g. a database, assignment maps from previous
+# years. In a real world use case where several families might use this, that complexity would be
+# warranted.
 previous_secret_santa_assignment_maps = []
 
 
+# Similarly, this function signature is very easily generalizable, taking the number of
+# relevant past years to dig into as a parameter. YAGNI again, until proven otherwise.
 def get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
     participants: list[str],
 ) -> dict[str, str]:
-    last_two_years_assignment_maps = previous_secret_santa_assignment_maps[-2:]
-    this_year_map = get_secret_santa_assignment_map(
-        participants, last_two_years_assignment_maps
+    """
+    Assign Secret Santas with no repeated giver-recipient pairs from the past two years.
+
+    Raises NoValidAssignmentError if history constraints make assignment impossible.
+    """
+    secret_santa_pairs_from_previous_years = {
+        # String tuples are immutable and hashable into a set, for which
+        # lookup is very fast (O(1))
+        (giver, recipient)
+        # Take the two most recent Secret Santa assignment maps
+        for past_map in previous_secret_santa_assignment_maps[-2:]
+        for giver, recipient in past_map.items()
+    }
+
+    for _ in range(_MAX_ATTEMPTS):
+        assignment_map = get_secret_santa_assignment_map(participants)
+        if any(
+            (giver, recipient) in secret_santa_pairs_from_previous_years
+            for giver, recipient in assignment_map.items()
+        ):
+            continue
+        previous_secret_santa_assignment_maps.append(assignment_map)
+        return assignment_map
+
+    raise NoValidAssignmentError(
+        f"No valid assignment found after {_MAX_ATTEMPTS} attempts"
     )
-    previous_secret_santa_assignment_maps.append(this_year_map)
-    return this_year_map

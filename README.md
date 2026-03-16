@@ -48,7 +48,7 @@ Since part two asks us to avoid recurrence, randomness would be nice. Looking in
 
 The code will stick close to the domain; while this is a neat generalizable math problem, the code is more readable and understandable the better it expresses the domain. So `giver` and `recipient` rather than `a` and `b`.
 
-Generally, keeping storage separate from the core algorithm is nice. It makes the code more testable.
+Another goal is to compose pieces of core functionality, rather than wrap everything up (parts 1, 2, and 3) into a God function that takes many parameters and takes care of everything. As a code reader, reviewer, maintainer, enhancer, debugger, etc., I'd much rather deal with one of these concepts at a time.
 
 ## Assumptions
 
@@ -60,7 +60,38 @@ Generally, keeping storage separate from the core algorithm is nice. It makes th
 
 * Part 2 requires storing the past two years' results. Since the problem does not require persistent storage, I plan to keep it simple and just use in-memory storage, assuming a (very) long running process. Given the life span of some of my browser tabs and terminal tabs, this is not out of the question.
 
-* "Your application may be viewed by many users at the same time" -- this is interesting. Does this mean many people might call `who_is_my_secret_santa(family_members, me, year)` and expect to get a consistent answer? IE caching the result by year and family members? From Part 1 it sounds like the output is `{secret_santa: recipient, secret_santa: recipient, ...}`. This output shape is more natural than `{recipient: secret_santa, ...}` for the domain question "who do I get a gift for".
+* "Your application may be viewed by many users at the same time" -- this is interesting. Does this mean many people might call `who_is_my_secret_santa(family_members, me, year)` and expect to get a consistent answer? IE caching the result by year and family members? From Part 1 it sounds like the output is `{secret_santa: recipient, secret_santa: recipient, ...}`. This output shape is more natural than `{recipient: secret_santa, ...}` for the domain question "who do I get a gift for". For now, I'm interpreting the problem statement as "your program should return a data structure that each player could use to see who they're buying for." A very simple wrapper that returns map[your_name] could provide this.
+
+* Part 3 suggests several interpretations of "immediate family." The simple interpretation is once you have children of your own, your immediate family changes, immediately, and your parents (the grandparents) don't count as immediate family for you any more. I'll go with that for implementation. You could argue that your parents are still your parents, and your siblings are still your siblings, but a) my parents don't get presents for their siblings anymore and b) this gets into graph data-structure territory pretty quick.
+
+
+## Functions
+
+* Part 1 is implemented in `get_secret_santa_assignment_map`
+* Part 2 is implemented in `get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years`
+* Part 3 is TBD
+
+## Next steps
+
+A few improvements stand out, if the scope was warranted:
+
+### Data storage
+
+Moving from a toy module-import-time list to an in-memory database like SQLite would let this be used by multiple families.
+
+### Long-running Secret Santas
+
+The same-recipient-avoidance code is not robust to spicy parameter edge cases. If we had a family of 25 that never changed, and ran Secret Santa for 24 years, and wanted to avoid all repeat pairings, in theory each person should get a chance to give a gift to each other person. Kind of a gigantic bi-directional round-robin.
+
+By year 24, there's only one valid derangement left, out of a total set of !25 (25 subfactorial):
+
+$$\!n=n!\sum_{k=0}^n \frac{(-1)^k}{k!} $$
+
+This evaluates to 5.7 * 10^24 (yikes). Finding that last valid derangement with `random.shuffle()` is obviously not going to happen.
+
+### Mirror-image maps
+
+Interestingly, you can generate a valid Secret Santa map for year 2 by reversing the year 1 map: `{recipient: giver for giver, recipient in year_1_map.items()}`. So you could shortcut the "no overlaps" function by checking if last year and the year before are mirror images, and returning `mirror_image_of(last_year_map)` if not. After a few iterations of this, people would pick up on it, and you'd lose the Secret-ness, so not practical, but neat.
 
 ## Setup
 

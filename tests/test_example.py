@@ -32,29 +32,33 @@ def test_everyone_gives_and_receives():
     assert set(assignments.values()) == set(FAMILY)
 
 
-def test_previous_year_assignments_are_not_repeated():
+def test_previous_year_assignments_are_not_repeated(fresh_assignment_history):
     # Run two years and confirm no giver->recipient pair repeats
-    year_1 = get_secret_santa_assignment_map(FAMILY)
-    year_2 = get_secret_santa_assignment_map(
-        FAMILY, previous_year_assignment_maps=[year_1]
+    year_1 = (
+        get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
+            FAMILY
+        )
+    )
+    year_2 = (
+        get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
+            FAMILY
+        )
     )
     assert not any(
         year_2.get(giver) == recipient for giver, recipient in year_1.items()
     )
 
 
-def test_raises_when_history_makes_assignment_impossible():
+def test_raises_when_history_makes_assignment_impossible(fresh_assignment_history):
     # With 3 participants there are only 2 derangements:
     # alice can get a gift for bob, or carol.
     # After 2 years all pairs are forbidden.
     trio = ["alice", "bob", "carol"]
-    year_1 = get_secret_santa_assignment_map(trio)
-    year_2 = get_secret_santa_assignment_map(
-        trio, previous_year_assignment_maps=[year_1]
-    )
+    get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(trio)
+    get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(trio)
     with pytest.raises(NoValidAssignmentError):
-        get_secret_santa_assignment_map(
-            trio, previous_year_assignment_maps=[year_1, year_2]
+        get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
+            trio
         )
 
 
@@ -73,13 +77,28 @@ def test_raises_for_not_enough_participants(participants):
 
 @pytest.fixture
 def fresh_assignment_history():
+    # This is the slight drawback to the simple storage mechanism
+    # for previous secret santa maps -- we have to reach into the module
+    # and modify the list in place. With a real database this fixture would
+    # be e.g. "DELETE FROM secret_santa_maps".
     app_module.previous_secret_santa_assignment_maps.clear()
     yield
     app_module.previous_secret_santa_assignment_maps.clear()
 
 
-# New members join the family in years 3, 6, 7, and 9 (0-indexed), growing from 10 to 14
-_INITIAL_FAMILY = ["alice", "bob", "carol", "dave", "eve", "frank", "grace", "henry", "iris", "jack"]
+_INITIAL_FAMILY = [
+    "alice",
+    "bob",
+    "carol",
+    "dave",
+    "eve",
+    "frank",
+    "grace",
+    "henry",
+    "iris",
+    "jack",
+]
+# New members join the family from time to time, it's a very welcoming bunch
 _NEW_MEMBERS_BY_YEAR = {2: ["kurt"], 5: ["linda", "mike"], 8: ["nina"]}
 
 
@@ -89,7 +108,11 @@ def test_no_pair_repeats_within_three_year_window(fresh_assignment_history):
 
     for year in range(10):
         family = family + _NEW_MEMBERS_BY_YEAR.get(year, [])
-        assignment = get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(family)
+        assignment = (
+            get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
+                family
+            )
+        )
         all_assignments.append(assignment)
 
         for past in all_assignments[max(0, year - 2) : year]:
