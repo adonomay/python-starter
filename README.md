@@ -48,6 +48,8 @@ Since part two asks us to avoid recurrence, randomness would be nice. Looking in
 
 The code will stick close to the domain; while this is a neat generalizable math problem, the code is more readable and understandable the better it expresses the domain. So `giver` and `recipient` rather than `a` and `b`.
 
+Generally, keeping storage separate from the core algorithm is nice. It makes the code more testable.
+
 ## Assumptions
 
 * Family members are unique! Nobody can enter the Secret Santa twice, buy two gifts, and get two gifts.
