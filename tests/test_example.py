@@ -33,7 +33,7 @@ def test_everyone_gives_and_receives():
 
 
 def test_no_immediate_family_pairings():
-    # alice & bob are a couple; carol, dave & eve are a nuclear family
+    # alice & bob are a couple; carol, dave & eve are a nuclear family or throuple
     participants = {"alice", "bob", "carol", "dave", "eve", "frank"}
     immediate_families = [{"alice", "bob"}, {"carol", "dave", "eve"}]
     assignments = (
