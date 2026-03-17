@@ -104,7 +104,9 @@ def get_pairs_from_previous_years(
         # lookup is very fast (O(1))
         (giver, recipient)
         # Take the two most recent Secret Santa assignment maps
-        for past_map in previous_secret_santa_assignment_maps[-2:]
+        for past_map in previous_secret_santa_assignment_maps[
+            -number_of_years_to_go_back:
+        ]
         for giver, recipient in past_map.items()
     }
 
