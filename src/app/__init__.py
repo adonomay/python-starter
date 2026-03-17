@@ -65,17 +65,14 @@ def get_secret_santa_assignment_map(participants: list[str]) -> dict[str, str]:
 
 
 def get_same_immediate_family_pairs(
-    immediate_families: list[set[str]] | None = None,
+    immediate_families: frozenset[frozenset[str]],
 ) -> set[tuple[str, str]]:
     """
-    immediate_families is a list of family units; each unit is the set of people
+    immediate_families is a frozenset of family units; each unit is a frozenset of people
     (spouses, parents, children) who should not be paired with one another.
 
     Nothing prohibits one person from being part of two immediate families. It's a judgement-free zone.
     """
-    if not immediate_families:
-        return set()
-
     return {
         (giver, recipient)
         for family in immediate_families
@@ -115,7 +112,7 @@ def get_pairs_from_previous_years(
 # relevant past years to dig into as a parameter. YAGNI again, until proven otherwise.
 def get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
     participants: list[str],
-    immediate_families: list[set[str]] | None = None,
+    immediate_families: frozenset[frozenset[str]] = frozenset(),
 ) -> dict[str, str]:
     """Assign Secret Santas avoiding immediate-family pairings and repeats from the past two years.
 

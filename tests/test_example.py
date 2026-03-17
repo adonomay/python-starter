@@ -37,7 +37,7 @@ def test_everyone_gives_and_receives():
 def test_no_immediate_family_pairings():
     # alice & bob are a couple; carol, dave & eve are a nuclear family
     participants = ["alice", "bob", "carol", "dave", "eve", "frank"]
-    immediate_families = [{"alice", "bob"}, {"carol", "dave", "eve"}]
+    immediate_families = frozenset([frozenset(["alice", "bob"]), frozenset(["carol", "dave", "eve"])])
     assignments = (
         get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
             participants, immediate_families
@@ -52,7 +52,7 @@ def test_no_immediate_family_pairings():
 
 def test_raises_when_immediate_family_member_is_not_a_participant():
     participants = ["alice", "bob", "carol", "dave"]
-    immediate_families = [{"alice", "bob"}, {"carol", "dave", "typo_name"}]
+    immediate_families = frozenset([frozenset(["alice", "bob"]), frozenset(["carol", "dave", "typo_name"])])
     with pytest.raises(UnknownParticipantInFamilyError):
         get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
             participants, immediate_families
@@ -62,7 +62,7 @@ def test_raises_when_immediate_family_member_is_not_a_participant():
 def test_raises_when_immediate_family_makes_assignment_impossible():
     # If all participants are in the same family unit, no valid assignment exists
     participants = ["alice", "bob", "carol"]
-    immediate_families = [{"alice", "bob", "carol"}]
+    immediate_families = frozenset([frozenset(["alice", "bob", "carol"])])
     with pytest.raises(NoValidAssignmentError):
         get_secret_santa_assignment_map_with_no_repeats_from_the_previous_two_years(
             participants, immediate_families
@@ -139,11 +139,11 @@ _INITIAL_FAMILY = [
 _NEW_MEMBERS_BY_YEAR = {2: ["kurt"], 5: ["linda", "mike"], 8: ["nina"]}
 
 # Some members are in immediate families and shouldn't buy for each other
-_IMMEDIATE_FAMILIES = [
-    {"alice", "bob"},
-    {"carol", "dave", "eve"},
-    {"frank", "grace"},
-]
+_IMMEDIATE_FAMILIES = frozenset([
+    frozenset(["alice", "bob"]),
+    frozenset(["carol", "dave", "eve"]),
+    frozenset(["frank", "grace"]),
+])
 
 
 def test_no_pair_repeats_within_three_year_window(fresh_assignment_history):
